@@ -234,6 +234,15 @@ class FSDPTurboEngineWithLMHead(FSDPEngineWithLMHead):
 
         return module
 
+    def _build_optimizer(self, module):
+        optimizer = super()._build_optimizer(module)
+        # FSDPTurbo's trainer clears the quantized-weight cache before each
+        # optimizer step; verl builds the optimizer itself, so attach the same hook.
+        from fsdp_turbo.quantization.cache import hook_optimizer_step
+
+        hook_optimizer_step(module, optimizer)
+        return optimizer
+
     def prepare_model_inputs(self, micro_batch):
         model_inputs, output_args = super().prepare_model_inputs(micro_batch)
         if not tu.get_non_tensor_data(micro_batch, "enable_routing_replay", default=False):
